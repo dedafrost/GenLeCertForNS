@@ -1,0 +1,4 @@
+certbot==5.11.0
+certbot-dns-cloudflare==5.11.0
+cryptography==51.0.1
+requests==2.34.2

@@ -1,5 +1,7 @@
 # GenLeCertForNS
 
+**macOS and Linux**: [nsle](nsle/README.md) provides a Python and Certbot CLI for NetScaler 14.1. Run `cd nsle && ./nsle` for the interactive menu. Tested locally with a simulated ADC. The instructions below cover the PowerShell version.
+
 This article describes how to use the *'GenLeCertForNS.ps1'* script and helps you to create a Let's Encrypt certificates for your NetScaler
 
 ## Content

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+umask 077
+here=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+venv=${NSLE_VENV:-"$here/.venv"}
+if [ ! -x "$venv/bin/python" ]; then
+    python3 -m venv "$venv"
+    "$venv/bin/python" -m pip install -r "$here/requirements.txt"
+fi
+exec "$venv/bin/python" "$here/nsle.py" "$@"
