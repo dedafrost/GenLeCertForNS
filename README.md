@@ -1,8 +1,10 @@
-# nsle для macOS и Linux
+# nsle for macOS and Linux
 
-Утилита для выпуска и продления сертификатов Let’s Encrypt и их установки на NetScaler 14.1. Версия PowerShell для Windows доступна в [ветке windows](https://github.com/dedafrost/GenLeCertForNS/tree/windows).
+Issue and renew Let’s Encrypt certificates with Certbot and deploy them to NetScaler 14.1 through the NITRO API. The [Windows branch](https://github.com/dedafrost/GenLeCertForNS/tree/windows) contains the original PowerShell version.
 
-## Быстрый старт
+## Quick start
+
+Install Python 3.11 or later with `venv` and make sure OpenSSL 3 or later is on your PATH. Run the following commands as a regular user.
 
 ```sh
 git clone https://github.com/dedafrost/GenLeCertForNS.git
@@ -10,38 +12,52 @@ cd GenLeCertForNS
 ./nsle
 ```
 
-Запустите `./nsle` в терминале или `./nsle --menu`. Мастер предлагает один домен, SAN или wildcard. Для wildcard можно добавить сам базовый домен. Например, *.example.org покрывает www.example.org, но не example.org. Для смеси обычных имён и wildcard выберите SAN. При наличии wildcard доступна только проверка DNS.
+The first run installs dependencies in `.venv`. Run `./nsle --menu` to open the wizard explicitly or `./nsle --help` to see the command-line options.
 
-Мастер показывает готовую команду до запуска. Enter в конце отменяет выполнение. Для NetScaler 14.1 используются объекты sslcertkey. Чтобы сначала увидеть план, выберите «Показать план» с уже выпущенным сертификатом. При выборе рабочего выпуска запрос в Let’s Encrypt выполняется даже в режиме просмотра плана ADC.
+Choose a single domain, multiple domains (SAN), or a wildcard. A wildcard such as `*.example.org` covers `www.example.org` but excludes `example.org`. The wizard offers to include the base domain separately. Choose SAN to mix wildcard and ordinary names. If any name contains a wildcard, the wizard offers only DNS validation.
 
-Нужны Python 3.11+ с venv и OpenSSL 3+ в PATH. Запускайте от обычного пользователя. В распакованной копии первый запуск ./nsle --help установит зависимости в .venv. Проверка — .venv/bin/python -m unittest -v.
+The wizard prints the command before running it. Press Enter at the final prompt to cancel. **Preview changes** leaves the ADC untouched. If you also select production issuance, Certbot will still contact Let’s Encrypt. Use an existing certificate to preview deployment alone.
 
-## Выпуск
+## Issue a certificate
 
-Для проверки DNS вручную добавьте TXT по подсказкам Certbot. Флаг --issue вызывает Certbot и принимает условия Let's Encrypt от вашего имени. Сначала используйте тестовый сервер.
+Start with the staging server. The `--issue` flag runs Certbot and accepts the Let’s Encrypt terms of service on your behalf. Follow the prompts to add DNS TXT records.
 
 ```sh
 ./nsle --issue --staging --email admin@example.org --name site \
   -d example.org -d '*.example.org' -- --manual --preferred-challenges dns
 ```
 
-Для рабочего сертификата уберите --staging. Тестовые и рабочие данные раздельно хранятся в ~/.local/share/nsle. Для автоматизации можно заменить всё после разделителя -- одним из вариантов ниже.
+Remove `--staging` for production. The two environments have separate directories under `~/.local/share/nsle`.
 
-* Cloudflare — `--non-interactive --dns-cloudflare --dns-cloudflare-credentials "$HOME/.config/nsle/cloudflare.ini" --dns-cloudflare-propagation-seconds 60`. В файле с правами 600 нужна строка `dns_cloudflare_api_token = ВАШ_ТОКЕН` с правами DNS Edit только для нужной зоны.
-* HTTP — `--non-interactive --webroot -w /path/to/webroot`. Для этого уберите wildcard. Все домены должны отдавать файлы из .well-known/acme-challenge по HTTP на порту 80 из указанной папки. Правила на ADC утилита не создаёт.
-* Другие плагины устанавливаются через .venv/bin/python -m pip install ИМЯ_ПАКЕТА.
+For unattended renewal, replace the arguments after `--` with one of these options.
 
-## Проверка и установка
+- **Cloudflare DNS** — `--non-interactive --dns-cloudflare --dns-cloudflare-credentials "$HOME/.config/nsle/cloudflare.ini" --dns-cloudflare-propagation-seconds 60`. Set the file permissions to `600` and add `dns_cloudflare_api_token = YOUR_TOKEN`. Grant DNS Edit access only to the relevant zone.
+- **HTTP webroot** — `--non-interactive --webroot -w /path/to/webroot`. Remove wildcard names from the request. Each domain must serve files from the webroot’s `.well-known/acme-challenge/` directory over HTTP on port 80. Configure any required ADC routing rules yourself.
+
+Install other Certbot plugins with `.venv/bin/python -m pip install PACKAGE_NAME`.
+
+## Preview and deploy
 
 ```sh
 ./nsle --name site -d example.org -d '*.example.org' \
   --adc https://adc.example.org --user certbot --ca /path/to/adc-ca.pem
 ```
 
-Укажите точное имя существующего certKey и полный набор SAN. Для нового объекта добавьте --create. Для уже готовой пары добавьте --pem /папка/с/файлами (fullchain.pem и незашифрованный privkey.pem). Без --adc и --user выполняется только локальная проверка. Для публично доверенного HTTPS на ADC опустите --ca.
+Specify the exact certKey name and all DNS names on the certificate. Add `--create` to allow a new certKey. To use an external certificate, pass `--pem /path/to/directory` with `fullchain.pem` and an unencrypted `privkey.pem` in that directory. Omit `--adc` and `--user` for local validation only. Omit `--ca` if Requests already trusts the ADC management certificate.
 
-Без --apply выполняется только чтение ADC. Пароль запрашивается в терминале. Для фонового запуска можно передать NSLE_PASSWORD из менеджера секретов. При --apply утилита загружает файлы, создаёт недостающие промежуточные CA и обновляет certKey на месте. Новый объект привяжите к VIP самостоятельно. --save сохраняет всю конфигурацию ADC при изменениях, включая чужие несохранённые правки.
+By default, nsle reads the ADC configuration and displays a plan. Enter the password at the prompt or supply `NSLE_PASSWORD` through a secret manager for unattended runs.
 
-Для продления повторяйте рабочую команду --issue с автоматическим плагином ежедневно через launchd или cron. Добавьте параметры ADC и --apply перед разделителем -- для установки. Без --issue обращения к ACME нет. Планировщик автоматически не устанавливается.
+- `--apply` uploads files, creates missing intermediate CA objects and updates the certKey in place. Bind any new certKey to the VIP manually.
+- `--save` saves the entire ADC configuration after changes, including any pending changes from other administrators.
 
-Сначала проверьте на тестовом ADC. Используется обычный sslcertkey, не sslcertkeybundle. Требуются права NITRO на чтение и изменение sslcertkey, загрузку systemfile и при необходимости сохранение nsconfig. Обновление цепочки не атомарно. При ошибке проверьте link, файлы и состояние конфигурации перед повтором. Старые файлы не удаляются. После установки проверьте выдаваемую цепочку на VIP. HA, разделы и откат всей конфигурации не автоматизированы.
+## Schedule renewals
+
+Use launchd or cron to run the production `--issue` command daily with an automated validation plugin. Include the ADC options and `--apply` before the `--` separator to deploy renewed certificates. Without `--issue`, nsle skips ACME requests. Set up the schedule separately.
+
+## Testing and limitations
+
+Run `.venv/bin/python -m unittest -v` after the first launch. The tests use a simulated ADC. Verify deployment on a test appliance before using it in production.
+
+nsle uses `sslcertkey` objects. It does not manage `sslcertkeybundle`. The NITRO account needs permission to read and modify `sslcertkey`, upload files through `systemfile` and optionally save `nsconfig`.
+
+Chain updates are not atomic. If an operation fails, inspect the links, files and running configuration before retrying. Old files remain on the ADC. Verify the certificate chain served by the VIP after deployment. HA coordination, partitions and full configuration rollback require manual handling.

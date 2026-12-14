@@ -13,7 +13,7 @@ class Menu(unittest.TestCase):
             self.assertEqual(domains(), ['example.org','www.example.org'])
 
     def test_wildcard(self):
-        with patch('builtins.input', side_effect=['3','example.org','','site','1','a@example.org','1','да']):
+        with patch('builtins.input', side_effect=['3','example.org','','site','1','a@example.org','1','yes']):
             self.assertEqual(wizard(), ['--name','site','-d','example.org','-d','*.example.org',
                 '--issue','--email','a@example.org','--staging','--','--manual','--preferred-challenges','dns'])
 

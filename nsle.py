@@ -189,7 +189,7 @@ if __name__ == '__main__':
     try:
         main()
     except (KeyboardInterrupt, EOFError):
-        sys.exit("Отменено")
+        sys.exit("Cancelled")
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.CalledProcessError,
             x509.ExtensionNotFound, requests.RequestException) as exc:
         sys.exit(f'nsle: {exc}')
